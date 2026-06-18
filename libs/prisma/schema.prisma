@@ -1,0 +1,494 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                    String                 @id @default(cuid())
+  name                  String
+  email                 String                 @unique
+  emailVerified         Boolean                @default(false)
+  image                 String?
+  phone                 String?
+  gender                DoctorTitle?
+  crm                   String?
+  rqe                   String?
+  specialty             String?
+  subSpecialty          String?
+  clinicName            String?
+  address               String?
+  addressNumber         String?
+  neighborhood          String?
+  city                  String?
+  state                 String?
+  zipCode               String?
+  photo                 String?
+  isActive              Boolean                @default(true)
+  deletedAt             DateTime?
+  deletionRequestedAt   DateTime?
+  deletionScheduledAt   DateTime?
+  finalizationStartedAt DateTime?
+  billingCancelPending  Boolean                @default(false)
+  billingRestorePending Boolean                @default(false)
+  orphanedPhotoKey      String?
+  anonymizedAt          DateTime?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  accounts              Account[]
+  aiAgentRuns           AiAgentRun[]           @relation("AiAgentRunOwner")
+  consultations         Consultation[]
+  documentTemplates     DocumentTemplate[]
+  sessions              Session[]
+  consents              UserConsent[]
+  billing               UserBilling?
+  referralCode          String?                @unique
+  referralsSent         Referral[]             @relation("ReferralsSent")
+  referralReceived      Referral?              @relation("ReferralReceived")
+  notifications         Notification[]
+  feedbacks             UserFeedback[]
+  chatSessions          ChatSession[]
+  patients              Patient[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  userId                String
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  idToken               String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([providerId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model PasswordReset {
+  id        String    @id @default(cuid())
+  email     String
+  token     String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email])
+  @@map("password_resets")
+}
+
+model UserConsent {
+  id             String   @id @default(cuid())
+  userId         String
+  termsVersion   Int      @default(1)
+  privacyVersion Int      @default(1)
+  acceptedAt     DateTime @default(now())
+  ip             String?
+  userAgent      String?
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, acceptedAt])
+  @@map("user_consents")
+}
+
+model Patient {
+  id            String   @id @default(cuid())
+  userId        String
+  name          String
+  cpf           String?
+  birthDate     DateTime?
+  email         String?
+  phone         String?
+  zipCode       String?
+  street        String?
+  number        String?
+  complement    String?
+  neighborhood  String?
+  city          String?
+  state         String?
+  medicalData   Json?
+  aiSummary     String?
+  aiSummaryUpdatedAt DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user          User          @relation(fields: [userId], references: [id])
+  consultations Consultation[]
+
+  @@unique([userId, cpf])
+  @@index([userId])
+  @@index([userId, name])
+  @@map("patient")
+}
+
+model Consultation {
+  id                           String                 @id @default(cuid())
+  doctorId                     String
+  title                        String?
+  audioSecondsTotal            Int                    @default(0)
+  transcriptionText            String?
+  transcriptionWordCount       Int                    @default(0)
+  transcriptionUpdatedAt       DateTime?
+  relevantFiles                Json?
+  relevantInfo                 String?
+  startedAt                    DateTime?
+  completedAt                  DateTime?
+  securityIgnored              Boolean                @default(false)
+  createdAt                    DateTime               @default(now())
+  updatedAt                    DateTime               @updatedAt
+  documentAlerts               Json?
+  documentAlertsUpdatedAt      DateTime?
+  patientId                    String?
+  aiAgentRuns                  AiAgentRun[]
+  favorites                    ConsultationFavorite[]
+  doctor                       User                   @relation(fields: [doctorId], references: [id])
+  patient                      Patient?               @relation(fields: [patientId], references: [id])
+  documents                    Document[]
+  chatSessions                 ChatSession[]
+
+  @@index([doctorId])
+  @@index([doctorId, createdAt])
+  @@index([patientId])
+  @@map("consultations")
+}
+
+model ConsultationFavorite {
+  id             String       @id @default(cuid())
+  consultationId String       @unique
+  createdAt      DateTime     @default(now())
+  consultation   Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+
+  @@index([consultationId])
+  @@map("consultation_favorites")
+}
+
+model Document {
+  id             String            @id @default(cuid())
+  consultationId String
+  type           DocumentType
+  title          String
+  content        Json
+  markdown       String?
+  structuredData Json?
+  templateId     String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  readAt         DateTime?
+  consultation   Consultation      @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+  template       DocumentTemplate? @relation(fields: [templateId], references: [id])
+
+  @@map("documents")
+}
+
+model DocumentTemplate {
+  id          String     @id @default(cuid())
+  userId      String
+  key         String
+  name        String
+  description String?
+  prompt      String
+  isActive    Boolean    @default(true)
+  isSystem    Boolean    @default(false)
+  usageCount  Int        @default(0)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documents   Document[]
+
+  @@unique([userId, key])
+  @@index([userId])
+  @@index([userId, isSystem])
+  @@map("document_templates")
+}
+
+model UserBilling {
+  id                       String           @id
+  planStatus               PlanStatus       @default(TRIAL)
+  billingInterval          BillingInterval?
+  trialPhase               TrialPhase       @default(PHASE_1)
+  trialConsultationsUsed   Int              @default(0)
+  trialPhase2StartsAt      DateTime?
+  stripeCustomerId         String?          @unique
+  stripeSubscriptionId     String?          @unique
+  subscriptionEndsAt       DateTime?
+  cancelledAt              DateTime?
+  taxId                    String?
+  taxIdType                TaxIdType?
+  complimentaryExpiresAt   DateTime?
+  createdAt                DateTime         @default(now())
+  updatedAt                DateTime         @updatedAt
+  user                     User             @relation(fields: [id], references: [id], onDelete: Cascade)
+
+  @@map("user_billing")
+}
+
+model AiAgentRun {
+  id             String           @id @default(cuid())
+  userId         String
+  consultationId String?
+  agent          String
+  status         AiAgentRunStatus
+  durationMs     Int?
+  provider       String?
+  model          String?
+  promptId       String?
+  promptVersion  Int?
+  promptTokens   Int?
+  outputTokens   Int?
+  totalTokens    Int?
+  audioSeconds   Float?
+  warnings       Json?
+  meta           Json?
+  errorMessage   String?
+  costUsd        Float?
+  createdAt      DateTime         @default(now())
+  user           User             @relation("AiAgentRunOwner", fields: [userId], references: [id], onDelete: Cascade)
+  consultation   Consultation?    @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+
+  @@index([userId, consultationId, createdAt])
+  @@index([consultationId])
+  @@map("ai_agent_runs")
+}
+
+model AiModelPricing {
+  id                     String   @id @default(cuid())
+  provider               String
+  model                  String
+  inputPricePer1MTokens       Float
+  outputPricePer1MTokens      Float
+  audioInputPricePer1MTokens  Float?
+  supportsAudio               Boolean  @default(false)
+  isDefault                   Boolean  @default(false)
+  isActive                    Boolean  @default(true)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  @@unique([provider, model])
+  @@map("ai_model_pricing")
+}
+
+model StripeEvent {
+  id           String            @id
+  type         String
+  status       StripeEventStatus @default(PROCESSED)
+  processedAt  DateTime?
+  errorMessage String?
+  userId       String?
+
+  @@index([processedAt])
+  @@index([userId])
+  @@map("stripe_events")
+}
+
+model BillingAuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  details   Json?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("billing_audit_logs")
+}
+
+model Referral {
+  id             String         @id @default(cuid())
+  referrerId     String
+  referredUserId String         @unique
+  status         ReferralStatus @default(PENDING)
+  createdAt      DateTime       @default(now())
+  rewardedAt     DateTime?
+
+  referrer       User @relation("ReferralsSent", fields: [referrerId], references: [id], onDelete: Cascade)
+  referred       User @relation("ReferralReceived", fields: [referredUserId], references: [id], onDelete: Restrict)
+
+  @@index([referrerId])
+  @@map("referrals")
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  body      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@map("notifications")
+}
+
+enum DoctorTitle {
+  DR
+  DRA
+}
+
+enum PlanStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  INACTIVE
+  COMPLIMENTARY
+}
+
+enum PlanTier {
+  INDIVIDUAL
+  CONSULTORIO
+  CLINICA
+  ENTERPRISE
+}
+
+enum BillingInterval {
+  MONTHLY
+  YEARLY
+}
+
+enum TrialPhase {
+  PHASE_1
+  PHASE_2
+  NONE
+}
+
+enum TaxIdType {
+  CPF
+  CNPJ
+}
+
+enum DocumentType {
+  PRESCRIPTION
+  EXAM_REQUEST
+  REFERRAL
+  CERTIFICATE
+  REPORT
+  OTHER
+  ANAMNESIS
+  MEDICAL_REPORT
+  ATTENDANCE_DECLARATION
+  COUNTER_REFERRAL
+  RECOMMENDATIONS
+}
+
+
+
+
+enum AiAgentRunStatus {
+  SUCCESS
+  ERROR
+}
+
+enum StripeEventStatus {
+  PROCESSED
+  FAILED
+}
+
+enum ReferralStatus {
+  PENDING
+  REWARDED
+  VOIDED
+}
+
+enum FeedbackType {
+  FEEDBACK
+  SUGGESTION
+}
+
+model UserFeedback {
+  id        String       @id @default(cuid())
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      FeedbackType
+  content   String       @db.VarChar(5000)
+  createdAt DateTime     @default(now())
+
+  @@index([type])
+  @@map("user_feedback")
+}
+
+model ChatSession {
+  id             String        @id @default(cuid())
+  consultationId String
+  consultation   Consultation  @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messageCount   Int           @default(0)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  messages ChatMessage[]
+
+  @@unique([consultationId, userId])
+  @@index([userId])
+}
+
+model ChatMessage {
+  id          String      @id @default(cuid())
+  sessionId   String
+  session     ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role        String      
+  content     String
+  toolCalls   Json?
+  toolResults Json?
+  createdAt   DateTime    @default(now())
+
+  @@index([sessionId, createdAt])
+}
+
+model AccountDeletionAudit {
+  id         String   @id @default(cuid())
+  userId     String
+  action     String
+  reason     String?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("account_deletion_audits")
+}

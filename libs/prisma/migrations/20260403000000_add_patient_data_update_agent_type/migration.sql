@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "AiAgentType" ADD VALUE 'PATIENT_DATA_UPDATE';

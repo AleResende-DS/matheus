@@ -1,0 +1,1 @@
+export const PGVECTOR_POOL = 'PGVECTOR_POOL';
